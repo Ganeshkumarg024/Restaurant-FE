@@ -1,0 +1,21 @@
+{
+  "todaySales": 1250.75,
+  "weeklySales": 175000.0,
+  "totalOrders": 152,
+  "averageOrderValue": 164.47,
+  "taxCollected": 1250.0,
+  "weeklyData": [
+    {"day": "Mon", "sales": 20000.0},
+    {"day": "Tue", "sales": 25000.0},
+    {"day": "Wed", "sales": 30000.0},
+    {"day": "Thu", "sales": 45000.0},
+    {"day": "Fri", "sales": 23000.0},
+    {"day": "Sat", "sales": 18000.0},
+    {"day": "Sun", "sales": 26000.0}
+  ],
+  "topSellingItems": [
+    {"name": "Paneer Butter Masala", "sold": 150, "revenue": 45000.0},
+    {"name": "Chicken Biryani", "sold": 120, "revenue": 42000.0},
+    {"name": "Masala Dosa", "sold": 95, "revenue": 23750.0}
+  ]
+}
