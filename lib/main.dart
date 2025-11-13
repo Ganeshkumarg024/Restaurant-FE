@@ -7,7 +7,10 @@ import 'core/services/storage_service.dart';
 import 'presentation/providers/auth_provider.dart';
 import 'presentation/providers/order_provider.dart';
 import 'presentation/providers/menu_provider.dart';
+import 'presentation/providers/category_provider.dart';
 import 'presentation/providers/reports_provider.dart';
+import 'presentation/providers/dashboard_provider.dart';
+import 'presentation/providers/connectivity_provider.dart';
 import 'presentation/screens/splash/splash_screen.dart';  // ADD THIS
 
 void main() async {
@@ -40,7 +43,10 @@ class GoldenSpoonPOS extends StatelessWidget {
         ChangeNotifierProvider(create: (_) => AuthProvider()),
         ChangeNotifierProvider(create: (_) => OrderProvider()),
         ChangeNotifierProvider(create: (_) => MenuProvider()),
+        ChangeNotifierProvider(create: (_) => CategoryProvider()),
         ChangeNotifierProvider(create: (_) => ReportsProvider()),
+        ChangeNotifierProvider(create: (_) => DashboardProvider()),
+        ChangeNotifierProvider(create: (_) => ConnectivityProvider()),
       ],
       child: MaterialApp(
         title: 'The Golden Spoon',

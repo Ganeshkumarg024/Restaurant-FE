@@ -17,7 +17,7 @@ class LoginScreen extends StatefulWidget {
 class _LoginScreenState extends State<LoginScreen> {
   final _formKey = GlobalKey<FormState>();
   final _restaurantCodeController = TextEditingController();
-  final _emailController = TextEditingController();
+  final _usernameController = TextEditingController();
   final _passwordController = TextEditingController();
   bool _obscurePassword = true;
   bool _syncOfflineData = false;
@@ -25,7 +25,7 @@ class _LoginScreenState extends State<LoginScreen> {
   @override
   void dispose() {
     _restaurantCodeController.dispose();
-    _emailController.dispose();
+    _usernameController.dispose();
     _passwordController.dispose();
     super.dispose();
   }
@@ -36,7 +36,7 @@ class _LoginScreenState extends State<LoginScreen> {
       
       final success = await authProvider.login(
         restaurantCode: _restaurantCodeController.text,
-        email: _emailController.text,
+        username: _usernameController.text,
         password: _passwordController.text,
         syncOffline: _syncOfflineData,
       );
@@ -121,9 +121,9 @@ class _LoginScreenState extends State<LoginScreen> {
                   },
                 ),
                 const SizedBox(height: 20),
-                // Email Field
+                // Username Field
                 Text(
-                  'Email Address',
+                  'Username',
                   style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                     fontWeight: FontWeight.w600,
                     color: AppColors.textPrimary,
@@ -131,15 +131,11 @@ class _LoginScreenState extends State<LoginScreen> {
                 ),
                 const SizedBox(height: 8),
                 CustomTextField(
-                  controller: _emailController,
-                  hintText: 'you@example.com',
-                  keyboardType: TextInputType.emailAddress,
+                  controller: _usernameController,
+                  hintText: 'Enter your username',
                   validator: (value) {
                     if (value == null || value.isEmpty) {
-                      return 'Please enter email';
-                    }
-                    if (!value.contains('@')) {
-                      return 'Please enter valid email';
+                      return 'Please enter username';
                     }
                     return null;
                   },

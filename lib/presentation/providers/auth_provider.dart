@@ -1,9 +1,12 @@
 import 'package:flutter/foundation.dart';
 import '../../data/models/user_model.dart';
+import '../../data/services/auth_service.dart';
 import '../../core/services/storage_service.dart';
 import '../../core/constants/app_constants.dart';
 
 class AuthProvider with ChangeNotifier {
+  final AuthService _authService = AuthService();
+
   UserModel? _user;
   bool _isLoading = false;
   String? _errorMessage;
@@ -15,7 +18,7 @@ class AuthProvider with ChangeNotifier {
 
   Future<bool> login({
     required String restaurantCode,
-    required String email,
+    required String username,
     required String password,
     bool syncOffline = false,
   }) async {
@@ -24,29 +27,61 @@ class AuthProvider with ChangeNotifier {
     notifyListeners();
 
     try {
-      // Simulate API call delay
-      await Future.delayed(const Duration(seconds: 2));
+      final response = await _authService.login(
+        restaurantCode: restaurantCode,
+        username: username,
+        password: password,
+      );
 
-      // Mock authentication (replace with actual API call)
-      if (email.isNotEmpty && password.isNotEmpty) {
-        _user = UserModel(
-          id: '1',
-          name: 'John Doe',
-          email: email,
-          role: 'staff',
-          restaurantCode: restaurantCode,
-        );
+      _user = response.user;
 
-        // Save to storage
-        await StorageService.setString(AppConstants.keyRestaurantCode, restaurantCode);
-        await StorageService.setObject(AppConstants.keyUserData, _user!.toJson());
+      // Save tokens and user data to storage
+      await StorageService.setString(AppConstants.keyAuthToken, response.accessToken);
+      await StorageService.setString(AppConstants.keyRefreshToken, response.refreshToken);
+      await StorageService.setString(AppConstants.keyRestaurantCode, restaurantCode);
+      await StorageService.setObject(AppConstants.keyUserData, _user!.toJson());
 
-        _isLoading = false;
-        notifyListeners();
-        return true;
-      }
+      _isLoading = false;
+      notifyListeners();
+      return true;
+    } catch (e) {
+      _errorMessage = e.toString();
+      _isLoading = false;
+      notifyListeners();
+      return false;
+    }
+  }
 
-      throw Exception('Invalid credentials');
+  Future<bool> register({
+    required String restaurantName,
+    required String ownerName,
+    required String ownerEmail,
+    required String ownerPhone,
+    required String password,
+  }) async {
+    _isLoading = true;
+    _errorMessage = null;
+    notifyListeners();
+
+    try {
+      final response = await _authService.register(
+        restaurantName: restaurantName,
+        ownerName: ownerName,
+        ownerEmail: ownerEmail,
+        ownerPhone: ownerPhone,
+        password: password,
+      );
+
+      _user = response.user;
+
+      // Save tokens and user data to storage
+      await StorageService.setString(AppConstants.keyAuthToken, response.accessToken);
+      await StorageService.setString(AppConstants.keyRefreshToken, response.refreshToken);
+      await StorageService.setObject(AppConstants.keyUserData, _user!.toJson());
+
+      _isLoading = false;
+      notifyListeners();
+      return true;
     } catch (e) {
       _errorMessage = e.toString();
       _isLoading = false;

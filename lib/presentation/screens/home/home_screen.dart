@@ -4,8 +4,10 @@ import 'package:provider/provider.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../providers/order_provider.dart';
 import '../../providers/reports_provider.dart';
+import '../../providers/dashboard_provider.dart';
 import '../../widgets/common/dashboard_card.dart';
 import '../../widgets/common/quick_action_button.dart';
+import '../../widgets/common/offline_indicator.dart';
 import '../orders/create_order_screen.dart';
 import '../reports/reports_screen.dart';
 import '../menu/menu_screen.dart';
@@ -35,8 +37,9 @@ class _HomeScreenState extends State<HomeScreen> {
     super.initState();
     // Load initial data
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      context.read<OrderProvider>().loadOrders();
-      context.read<ReportsProvider>().loadTodayReports();
+      debugPrint('HomeScreen: Loading initial dashboard data');
+      context.read<DashboardProvider>().loadDashboardData();
+      // Note: Other providers load data when their screens are opened
     });
   }
 
@@ -103,131 +106,191 @@ class _HomeContent extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final orderProvider = context.watch<OrderProvider>();
-    final reportsProvider = context.watch<ReportsProvider>();
+    final dashboardProvider = context.watch<DashboardProvider>();
 
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(16.0),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // Dashboard Cards Row
-          Row(
-            children: [
-              Expanded(
-                child: DashboardCard(
-                  title: "Today's Sales",
-                  value: '₹${reportsProvider.todaySales}',
-                  subtitle: '+15% vs yesterday',
-                  subtitleColor: AppColors.success,
-                  icon: Icons.trending_up,
+    debugPrint('HomeScreen: Building dashboard - Today Sales: ₹${dashboardProvider.todaySales}, Active Orders: ${dashboardProvider.activeOrdersCount}, Pending: ${dashboardProvider.pendingPaymentsCount}');
+
+    return Column(
+      children: [
+        const OfflineIndicator(),
+        Expanded(
+          child: RefreshIndicator(
+            onRefresh: () async {
+              debugPrint('HomeScreen: Manual refresh triggered');
+              await context.read<DashboardProvider>().loadDashboardData();
+            },
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(16.0),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // Error messages
+                  if (dashboardProvider.errorMessage != null)
+                    Container(
+                      padding: const EdgeInsets.all(12),
+                      margin: const EdgeInsets.only(bottom: 16),
+                      decoration: BoxDecoration(
+                        color: AppColors.error.withOpacity(0.1),
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(color: AppColors.error.withOpacity(0.3)),
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(Icons.error_outline, color: AppColors.error),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              'Dashboard: ${dashboardProvider.errorMessage}',
+                              style: const TextStyle(color: AppColors.error),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+
+                  // Loading indicator
+                  if (dashboardProvider.isLoading)
+                    const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 16),
+                      child: Center(
+                        child: Column(
+                          children: [
+                            CircularProgressIndicator(),
+                            SizedBox(height: 8),
+                            Text('Loading dashboard data...', style: TextStyle(color: AppColors.textSecondary)),
+                          ],
+                        ),
+                      ),
+                    ),
+
+                  // Dashboard Cards Row
+                  Row(
+                    children: [
+                      Expanded(
+                        child: DashboardCard(
+                          title: "Today's Sales",
+                          value: dashboardProvider.isLoading
+                              ? 'Loading...'
+                              : '₹${dashboardProvider.todaySales.toStringAsFixed(2)}',
+                          subtitle: dashboardProvider.todaySales > 0 ? '+15% vs yesterday' : 'No sales yet',
+                          subtitleColor: dashboardProvider.todaySales > 0 ? AppColors.success : AppColors.textSecondary,
+                          icon: Icons.trending_up,
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: DashboardCard(
+                          title: 'Active Orders',
+                          value: dashboardProvider.isLoading
+                              ? 'Loading...'
+                              : '${dashboardProvider.activeOrdersCount}',
+                          subtitle: '${dashboardProvider.activeOrdersCount} orders in progress',
+                          subtitleColor: AppColors.textSecondary,
+                          icon: Icons.shopping_bag,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  // Pending Payments Card
+                  DashboardCard(
+                    title: 'Pending Payments',
+                    value: dashboardProvider.isLoading
+                        ? 'Loading...'
+                        : '${dashboardProvider.pendingPaymentsCount}',
+                    subtitle: dashboardProvider.pendingPaymentsCount > 0 ? 'Requires attention' : 'All payments processed',
+                    subtitleColor: dashboardProvider.pendingPaymentsCount > 0 ? AppColors.warning : AppColors.success,
+                    icon: Icons.pending_actions,
+                    isFullWidth: true,
+                  ),
+                const SizedBox(height: 24),
+                // Quick Actions
+                Text(
+                  'Quick Actions',
+                  style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                    fontWeight: FontWeight.bold,
+                    color: AppColors.textPrimary,
+                  ),
                 ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: DashboardCard(
-                  title: 'Active Orders',
-                  value: '${orderProvider.activeOrdersCount}',
-                  subtitle: '2 new in last hour',
-                  subtitleColor: AppColors.textSecondary,
-                  icon: Icons.shopping_bag,
+                const SizedBox(height: 16),
+                Row(
+                  children: [
+                    Expanded(
+                      child: QuickActionButton(
+                        icon: Icons.add_circle_outline,
+                        label: 'New Order',
+                        color: AppColors.primary,
+                        onTap: () {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => const CreateOrderScreen(),
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: QuickActionButton(
+                        icon: Icons.bar_chart,
+                        label: 'Reports',
+                        color: AppColors.primary,
+                        onTap: () {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => const ReportsScreen(),
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                  ],
                 ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 16),
-          // Pending Payments Card
-          DashboardCard(
-            title: 'Pending Payments',
-            value: '${orderProvider.pendingPaymentsCount}',
-            subtitle: '1 waiting >10min',
-            subtitleColor: AppColors.warning,
-            icon: Icons.pending_actions,
-            isFullWidth: true,
-          ),
-          const SizedBox(height: 24),
-          // Quick Actions
-          Text(
-            'Quick Actions',
-            style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-              fontWeight: FontWeight.bold,
-              color: AppColors.textPrimary,
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(
+                      child: QuickActionButton(
+                        icon: Icons.restaurant_menu,
+                        label: 'Menu',
+                        color: AppColors.primary,
+                        onTap: () {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => const MenuScreen(),
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: QuickActionButton(
+                        icon: Icons.settings,
+                        label: 'Settings',
+                        color: AppColors.primary,
+                        onTap: () {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => const SettingsScreen(),
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
             ),
           ),
-          const SizedBox(height: 16),
-          Row(
-            children: [
-              Expanded(
-                child: QuickActionButton(
-                  icon: Icons.add_circle_outline,
-                  label: 'New Order',
-                  color: AppColors.primary,
-                  onTap: () {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => const CreateOrderScreen(),
-                      ),
-                    );
-                  },
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: QuickActionButton(
-                  icon: Icons.bar_chart,
-                  label: 'Reports',
-                  color: AppColors.primary,
-                  onTap: () {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => const ReportsScreen(),
-                      ),
-                    );
-                  },
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              Expanded(
-                child: QuickActionButton(
-                  icon: Icons.restaurant_menu,
-                  label: 'Menu',
-                  color: AppColors.primary,
-                  onTap: () {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => const MenuScreen(),
-                      ),
-                    );
-                  },
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: QuickActionButton(
-                  icon: Icons.settings,
-                  label: 'Settings',
-                  color: AppColors.primary,
-                  onTap: () {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => const SettingsScreen(),
-                      ),
-                    );
-                  },
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
+        ),  // Close the Expanded widget
+      ],
+    );  // Close the outer Column
   }
 }
+
