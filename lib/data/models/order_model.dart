@@ -4,53 +4,73 @@ import 'order_item_model.dart';
 class OrderModel extends Equatable {
   final String id;
   final String orderNumber;
+  final String? tableId;
+  final String? tableName;
+  final String? customerName;
+  final String? customerPhone;
+  final String orderStatus;
   final String orderType;
-  final String? tableNumber;
-  final List<OrderItemModel> items;
   final double subtotal;
-  final double tax;
-  final double discount;
-  final double total;
-  final String status;
-  final String paymentMethod;
+  final double taxAmount;
+  final double serviceCharge;
+  final double totalAmount;
+  final List<OrderItemModel> items;
   final DateTime createdAt;
-  final DateTime? completedAt;
 
   const OrderModel({
     required this.id,
     required this.orderNumber,
+    this.tableId,
+    this.tableName,
+    this.customerName,
+    this.customerPhone,
+    required this.orderStatus,
     required this.orderType,
-    this.tableNumber,
-    required this.items,
     required this.subtotal,
-    required this.tax,
-    required this.discount,
-    required this.total,
-    required this.status,
-    required this.paymentMethod,
+    required this.taxAmount,
+    required this.serviceCharge,
+    required this.totalAmount,
+    required this.items,
     required this.createdAt,
-    this.completedAt,
   });
 
   factory OrderModel.fromJson(Map<String, dynamic> json) {
+    final items = (json['items'] as List)
+        .map((item) => OrderItemModel.fromJson(item))
+        .toList();
+
+    // Calculate totals from items if not provided by API
+    final subtotal = json['subtotal'] != null
+        ? (json['subtotal'] as num).toDouble()
+        : items.fold(0.0, (sum, item) => sum + item.totalPrice);
+
+    final taxAmount = json['taxAmount'] != null
+        ? (json['taxAmount'] as num).toDouble()
+        : 0.0; // Could calculate GST if needed
+
+    final serviceCharge = json['serviceCharge'] != null
+        ? (json['serviceCharge'] as num).toDouble()
+        : 0.0; // Could calculate service charge if needed
+
+    final totalAmount = json['totalAmount'] != null
+        ? (json['totalAmount'] as num).toDouble()
+        : subtotal + taxAmount + serviceCharge;
+
     return OrderModel(
       id: json['id'] as String,
       orderNumber: json['orderNumber'] as String,
+      tableId: json['tableId'] as String?,
+      tableName: json['tableName'] as String?,
+      customerName: json['customerName'] as String?,
+      customerPhone: json['customerPhone'] as String?,
+      orderStatus: json['orderStatus'] as String,
       orderType: json['orderType'] as String,
-      tableNumber: json['tableNumber'] as String?,
-      items: (json['items'] as List)
-          .map((item) => OrderItemModel.fromJson(item))
-          .toList(),
-      subtotal: (json['subtotal'] as num).toDouble(),
-      tax: (json['tax'] as num).toDouble(),
-      discount: (json['discount'] as num).toDouble(),
-      total: (json['total'] as num).toDouble(),
-      status: json['status'] as String,
-      paymentMethod: json['paymentMethod'] as String,
+      subtotal: subtotal,
+      taxAmount: taxAmount,
+      serviceCharge: serviceCharge,
+      totalAmount: totalAmount,
+      items: items,
       createdAt: DateTime.parse(json['createdAt'] as String),
-      completedAt: json['completedAt'] != null
-          ? DateTime.parse(json['completedAt'] as String)
-          : null,
     );
   }
 
@@ -58,49 +78,52 @@ class OrderModel extends Equatable {
     return {
       'id': id,
       'orderNumber': orderNumber,
+      'tableId': tableId,
+      'tableName': tableName,
+      'customerName': customerName,
+      'customerPhone': customerPhone,
+      'orderStatus': orderStatus,
       'orderType': orderType,
-      'tableNumber': tableNumber,
-      'items': items.map((item) => item.toJson()).toList(),
       'subtotal': subtotal,
-      'tax': tax,
-      'discount': discount,
-      'total': total,
-      'status': status,
-      'paymentMethod': paymentMethod,
+      'taxAmount': taxAmount,
+      'serviceCharge': serviceCharge,
+      'totalAmount': totalAmount,
+      'items': items.map((item) => item.toJson()).toList(),
       'createdAt': createdAt.toIso8601String(),
-      'completedAt': completedAt?.toIso8601String(),
     };
   }
 
   OrderModel copyWith({
     String? id,
     String? orderNumber,
+    String? tableId,
+    String? tableName,
+    String? customerName,
+    String? customerPhone,
+    String? orderStatus,
     String? orderType,
-    String? tableNumber,
-    List<OrderItemModel>? items,
     double? subtotal,
-    double? tax,
-    double? discount,
-    double? total,
-    String? status,
-    String? paymentMethod,
+    double? taxAmount,
+    double? serviceCharge,
+    double? totalAmount,
+    List<OrderItemModel>? items,
     DateTime? createdAt,
-    DateTime? completedAt,
   }) {
     return OrderModel(
       id: id ?? this.id,
       orderNumber: orderNumber ?? this.orderNumber,
+      tableId: tableId ?? this.tableId,
+      tableName: tableName ?? this.tableName,
+      customerName: customerName ?? this.customerName,
+      customerPhone: customerPhone ?? this.customerPhone,
+      orderStatus: orderStatus ?? this.orderStatus,
       orderType: orderType ?? this.orderType,
-      tableNumber: tableNumber ?? this.tableNumber,
-      items: items ?? this.items,
       subtotal: subtotal ?? this.subtotal,
-      tax: tax ?? this.tax,
-      discount: discount ?? this.discount,
-      total: total ?? this.total,
-      status: status ?? this.status,
-      paymentMethod: paymentMethod ?? this.paymentMethod,
+      taxAmount: taxAmount ?? this.taxAmount,
+      serviceCharge: serviceCharge ?? this.serviceCharge,
+      totalAmount: totalAmount ?? this.totalAmount,
+      items: items ?? this.items,
       createdAt: createdAt ?? this.createdAt,
-      completedAt: completedAt ?? this.completedAt,
     );
   }
 
@@ -108,16 +131,17 @@ class OrderModel extends Equatable {
   List<Object?> get props => [
         id,
         orderNumber,
+        tableId,
+        tableName,
+        customerName,
+        customerPhone,
+        orderStatus,
         orderType,
-        tableNumber,
-        items,
         subtotal,
-        tax,
-        discount,
-        total,
-        status,
-        paymentMethod,
+        taxAmount,
+        serviceCharge,
+        totalAmount,
+        items,
         createdAt,
-        completedAt,
       ];
 }

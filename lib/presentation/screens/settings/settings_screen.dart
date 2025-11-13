@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 import '../../../core/theme/app_colors.dart';
+import '../menu/categories_screen.dart';
+import 'restaurant_profile_screen.dart';
+import 'payment_gateways_screen.dart';
 
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({Key? key}) : super(key: key);
@@ -63,7 +66,25 @@ class SettingsScreen extends StatelessWidget {
               title: 'Restaurant Profile',
               subtitle: 'Update your business name, address, and contact details.',
               onTap: () {
-                // Navigate to restaurant profile
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => const RestaurantProfileScreen(),
+                  ),
+                );
+              },
+            ),
+            _SettingsCard(
+              icon: Icons.category,
+              title: 'Menu Categories',
+              subtitle: 'Create, edit, and manage your menu categories.',
+              onTap: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => const CategoriesScreen(),
+                  ),
+                );
               },
             ),
             _SettingsCard(
@@ -71,7 +92,12 @@ class SettingsScreen extends StatelessWidget {
               title: 'Payment Gateways',
               subtitle: 'Connect and manage your payment processing options.',
               onTap: () {
-                // Navigate to payment gateways
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => const PaymentGatewaysScreen(),
+                  ),
+                );
               },
             ),
             _SettingsCard(

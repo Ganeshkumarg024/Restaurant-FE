@@ -1,53 +1,76 @@
 import 'package:equatable/equatable.dart';
-import 'menu_item_model.dart';
 
 class OrderItemModel extends Equatable {
-  final MenuItemModel menuItem;
+  final String id;
+  final String menuItemId;
+  final String itemName;
   final int quantity;
-  final double price;
-  final String? notes;
+  final double unitPrice;
+  final double totalPrice;
+  final String? specialInstructions;
+  final String? status;
 
   const OrderItemModel({
-    required this.menuItem,
+    required this.id,
+    required this.menuItemId,
+    required this.itemName,
     required this.quantity,
-    required this.price,
-    this.notes,
+    required this.unitPrice,
+    required this.totalPrice,
+    this.specialInstructions,
+    this.status,
   });
 
-  double get total => price * quantity;
+  double get total => unitPrice * quantity;
 
   factory OrderItemModel.fromJson(Map<String, dynamic> json) {
     return OrderItemModel(
-      menuItem: MenuItemModel.fromJson(json['menuItem']),
+      id: json['id'] as String,
+      menuItemId: json['menuItemId'] as String,
+      itemName: json['itemName'] as String,
       quantity: json['quantity'] as int,
-      price: (json['price'] as num).toDouble(),
-      notes: json['notes'] as String?,
+      unitPrice: (json['unitPrice'] as num).toDouble(),
+      totalPrice: (json['totalPrice'] as num).toDouble(),
+      specialInstructions: json['specialInstructions'] as String?,
+      status: json['status'] as String?,
     );
   }
 
   Map<String, dynamic> toJson() {
     return {
-      'menuItem': menuItem.toJson(),
+      'id': id,
+      'menuItemId': menuItemId,
+      'itemName': itemName,
       'quantity': quantity,
-      'price': price,
-      'notes': notes,
+      'unitPrice': unitPrice,
+      'totalPrice': totalPrice,
+      'specialInstructions': specialInstructions,
+      'status': status,
     };
   }
 
   OrderItemModel copyWith({
-    MenuItemModel? menuItem,
+    String? id,
+    String? menuItemId,
+    String? itemName,
     int? quantity,
-    double? price,
-    String? notes,
+    double? unitPrice,
+    double? totalPrice,
+    String? specialInstructions,
+    String? status,
   }) {
     return OrderItemModel(
-      menuItem: menuItem ?? this.menuItem,
+      id: id ?? this.id,
+      menuItemId: menuItemId ?? this.menuItemId,
+      itemName: itemName ?? this.itemName,
       quantity: quantity ?? this.quantity,
-      price: price ?? this.price,
-      notes: notes ?? this.notes,
+      unitPrice: unitPrice ?? this.unitPrice,
+      totalPrice: totalPrice ?? this.totalPrice,
+      specialInstructions: specialInstructions ?? this.specialInstructions,
+      status: status ?? this.status,
     );
   }
 
   @override
-  List<Object?> get props => [menuItem, quantity, price, notes];
+  List<Object?> get props => [id, menuItemId, itemName, quantity, unitPrice, totalPrice, specialInstructions, status];
 }

@@ -59,13 +59,13 @@ class _OrderSummaryScreenState extends State<OrderSummaryScreen> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  item.menuItem.name,
+                                  item.itemName,
                                   style: Theme.of(context).textTheme.bodyLarge?.copyWith(
                                     fontWeight: FontWeight.w600,
                                   ),
                                 ),
                                 Text(
-                                  '${item.quantity} × ${Formatters.currency(item.price)}',
+                                  '${item.quantity} × ${Formatters.currency(item.unitPrice)}',
                                   style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                                     color: AppColors.textSecondary,
                                   ),

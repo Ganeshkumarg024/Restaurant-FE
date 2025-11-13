@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/services/storage_service.dart';
+import '../../../core/constants/app_constants.dart';
 import '../../widgets/common/custom_text_field.dart';
 import '../../widgets/common/custom_button.dart';
 
@@ -41,19 +43,46 @@ class _RestaurantProfileScreenState extends State<RestaurantProfileScreen> {
   Future<void> _saveProfile() async {
     if (_formKey.currentState!.validate()) {
       setState(() => _isLoading = true);
-      
-      // Simulate API call
-      await Future.delayed(const Duration(seconds: 2));
-      
-      setState(() => _isLoading = false);
-      
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Profile updated successfully!'),
-            backgroundColor: AppColors.success,
-          ),
-        );
+
+      try {
+        // Save profile data locally
+        final profileData = {
+          'name': _nameController.text,
+          'email': _emailController.text,
+          'phone': _phoneController.text,
+          'address': _addressController.text,
+          'city': _cityController.text,
+          'state': _stateController.text,
+          'zipCode': _zipController.text,
+          'gstNumber': _gstController.text,
+          'fssaiLicense': _fssaiController.text,
+        };
+
+        await StorageService.setObject(AppConstants.keyRestaurantProfile, profileData);
+
+        // Simulate API call delay
+        await Future.delayed(const Duration(seconds: 1));
+
+        setState(() => _isLoading = false);
+
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Profile updated successfully!'),
+              backgroundColor: AppColors.success,
+            ),
+          );
+        }
+      } catch (e) {
+        setState(() => _isLoading = false);
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('Error saving profile: ${e.toString()}'),
+              backgroundColor: AppColors.error,
+            ),
+          );
+        }
       }
     }
   }
@@ -237,7 +266,7 @@ class _RestaurantProfileScreenState extends State<RestaurantProfileScreen> {
       controller: controller,
       labelText: label,
       prefixIcon: Icon(icon, color: AppColors.primary),
-      keyboardType: keyboardType,
+      keyboardType: keyboardType ?? TextInputType.text,
       maxLines: maxLines,
       validator: validator,
     );

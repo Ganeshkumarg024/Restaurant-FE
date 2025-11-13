@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/formatters.dart';
+import '../../../core/services/printing_service.dart';
 import '../../../data/models/order_model.dart';
 
 class InvoiceScreen extends StatelessWidget {
@@ -94,10 +95,10 @@ class InvoiceScreen extends StatelessWidget {
                     label: 'Time',
                     value: Formatters.time(order.createdAt),
                   ),
-                  if (order.tableNumber != null)
+                  if (order.tableName != null)
                     _InvoiceRow(
                       label: 'Table #',
-                      value: order.tableNumber!,
+                      value: order.tableName!,
                     ),
 
                   const SizedBox(height: 24),
@@ -150,7 +151,7 @@ class InvoiceScreen extends StatelessWidget {
                           Expanded(
                             flex: 2,
                             child: Text(
-                              item.menuItem.name,
+                              item.itemName,
                               style: Theme.of(context).textTheme.bodyMedium,
                             ),
                           ),
@@ -164,7 +165,7 @@ class InvoiceScreen extends StatelessWidget {
                           SizedBox(
                             width: 80,
                             child: Text(
-                              Formatters.currency(item.price),
+                              Formatters.currency(item.unitPrice),
                               style: Theme.of(context).textTheme.bodyMedium,
                               textAlign: TextAlign.right,
                             ),
@@ -184,8 +185,12 @@ class InvoiceScreen extends StatelessWidget {
                     value: Formatters.currency(order.subtotal),
                   ),
                   _InvoiceRow(
-                    label: 'GST (10%)',
-                    value: Formatters.currency(order.tax),
+                    label: 'Tax',
+                    value: Formatters.currency(order.taxAmount),
+                  ),
+                  _InvoiceRow(
+                    label: 'Service Charge',
+                    value: Formatters.currency(order.serviceCharge),
                   ),
                   const SizedBox(height: 16),
                   Row(
@@ -198,7 +203,7 @@ class InvoiceScreen extends StatelessWidget {
                         ),
                       ),
                       Text(
-                        Formatters.currency(order.total),
+                        Formatters.currency(order.totalAmount),
                         style: Theme.of(context).textTheme.headlineSmall?.copyWith(
                           fontWeight: FontWeight.bold,
                           color: AppColors.primary,
@@ -226,8 +231,17 @@ class InvoiceScreen extends StatelessWidget {
                 children: [
                   Expanded(
                     child: OutlinedButton.icon(
-                      onPressed: () {
-                        // Print functionality
+                      onPressed: () async {
+                        try {
+                          await PrintingService.printInvoice(order);
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(content: Text('Invoice sent to printer')),
+                          );
+                        } catch (e) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(content: Text('Print failed: ${e.toString()}')),
+                          );
+                        }
                       },
                       icon: const Icon(Icons.print, color: AppColors.textPrimary),
                       label: const Text(
@@ -246,8 +260,17 @@ class InvoiceScreen extends StatelessWidget {
                   const SizedBox(width: 12),
                   Expanded(
                     child: OutlinedButton.icon(
-                      onPressed: () {
-                        // Share functionality
+                      onPressed: () async {
+                        try {
+                          await PrintingService.shareInvoice(order);
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(content: Text('Invoice shared successfully')),
+                          );
+                        } catch (e) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(content: Text('Share failed: ${e.toString()}')),
+                          );
+                        }
                       },
                       icon: const Icon(Icons.share, color: AppColors.textPrimary),
                       label: const Text(
@@ -266,8 +289,18 @@ class InvoiceScreen extends StatelessWidget {
                   const SizedBox(width: 12),
                   Expanded(
                     child: ElevatedButton.icon(
-                      onPressed: () {
-                        // Download functionality
+                      onPressed: () async {
+                        try {
+                          // TODO: Implement download using billing service
+                          // For now, show a message
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(content: Text('Download feature coming soon')),
+                          );
+                        } catch (e) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(content: Text('Download failed: ${e.toString()}')),
+                          );
+                        }
                       },
                       icon: const Icon(Icons.download),
                       label: const Text('Download'),

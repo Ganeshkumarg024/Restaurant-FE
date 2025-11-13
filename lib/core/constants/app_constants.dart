@@ -26,14 +26,20 @@ class AppConstants {
   static const String paymentUPI = 'upi';
   
   // Order Types
-  static const String orderDineIn = 'dine-in';
-  static const String orderTakeaway = 'takeaway';
-  static const String orderDelivery = 'delivery';
+  static const String orderDineIn = 'DINE_IN';
+  static const String orderTakeaway = 'TAKEAWAY';
+  static const String orderDelivery = 'DELIVERY';
+  static const String orderQrOrder = 'QR_ORDER';
   
   // Storage Keys
   static const String keyAuthToken = 'auth_token';
+  static const String keyRefreshToken = 'refresh_token';
   static const String keyUserData = 'user_data';
   static const String keyRestaurantCode = 'restaurant_code';
+  static const String keyDeviceId = 'device_id';
+  static const String keyLastSyncTime = 'last_sync_time';
+  static const String keyRestaurantProfile = 'restaurant_profile';
+  static const String keyPaymentGateways = 'payment_gateways';
   static const String keyOfflineOrders = 'offline_orders';
   static const String keyThemeMode = 'theme_mode';
   

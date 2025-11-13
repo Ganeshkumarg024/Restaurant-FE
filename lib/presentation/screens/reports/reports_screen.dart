@@ -20,8 +20,23 @@ class _ReportsScreenState extends State<ReportsScreen> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      context.read<ReportsProvider>().loadWeeklyReports();
+      _loadReportsForPeriod(_selectedPeriod);
     });
+  }
+
+  void _loadReportsForPeriod(String period) {
+    final provider = context.read<ReportsProvider>();
+    switch (period) {
+      case 'Today':
+        provider.loadTodayReports();
+        break;
+      case 'This Week':
+        provider.loadWeeklyReports();
+        break;
+      case 'This Month':
+        provider.loadMonthlyReports();
+        break;
+    }
   }
 
   @override
@@ -55,6 +70,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
                       setState(() {
                         _selectedPeriod = 'Today';
                       });
+                      _loadReportsForPeriod('Today');
                     },
                   ),
                   const SizedBox(width: 8),
@@ -65,6 +81,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
                       setState(() {
                         _selectedPeriod = 'This Week';
                       });
+                      _loadReportsForPeriod('This Week');
                     },
                   ),
                   const SizedBox(width: 8),
@@ -75,6 +92,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
                       setState(() {
                         _selectedPeriod = 'This Month';
                       });
+                      _loadReportsForPeriod('This Month');
                     },
                   ),
                 ],
@@ -106,13 +124,13 @@ class _ReportsScreenState extends State<ReportsScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'Weekly Sales',
+                            '${_selectedPeriod} Sales',
                             style: Theme.of(context).textTheme.titleLarge?.copyWith(
                               fontWeight: FontWeight.bold,
                             ),
                           ),
                           Text(
-                            'Total revenue this week',
+                            'Total revenue $_selectedPeriod'.toLowerCase(),
                             style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                               color: AppColors.textSecondary,
                             ),
@@ -150,80 +168,110 @@ class _ReportsScreenState extends State<ReportsScreen> {
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    Formatters.currency(reportsProvider.weeklySales),
+                    _getCurrentPeriodSales(reportsProvider),
                     style: Theme.of(context).textTheme.headlineLarge?.copyWith(
                       fontWeight: FontWeight.bold,
                     ),
                   ),
                   const SizedBox(height: 24),
-                  SizedBox(
-                    height: 200,
-                    child: BarChart(
-                      BarChartData(
-                        alignment: BarChartAlignment.spaceAround,
-                        maxY: 50000,
-                        barTouchData: BarTouchData(enabled: false),
-                        titlesData: FlTitlesData(
-                          show: true,
-                          bottomTitles: AxisTitles(
-                            sideTitles: SideTitles(
-                              showTitles: true,
-                              getTitlesWidget: (value, meta) {
-                                const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-                                return Text(
-                                  days[value.toInt()],
-                                  style: const TextStyle(fontSize: 12),
-                                );
-                              },
+                  reportsProvider.weeklyData.isEmpty
+                      ? Center(
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Icon(
+                                Icons.bar_chart,
+                                size: 64,
+                                color: AppColors.textSecondary.withOpacity(0.5),
+                              ),
+                              const SizedBox(height: 16),
+                              Text(
+                                'No sales data available',
+                                style: TextStyle(
+                                  color: AppColors.textSecondary,
+                                  fontSize: 16,
+                                ),
+                              ),
+                            ],
+                          ),
+                        )
+                      : SizedBox(
+                          height: 200,
+                          child: BarChart(
+                            BarChartData(
+                              alignment: BarChartAlignment.spaceAround,
+                              maxY: reportsProvider.weeklyData.isNotEmpty
+                                  ? reportsProvider.weeklyData
+                                      .map((data) => data['sales'] as double)
+                                      .reduce((a, b) => a > b ? a : b) * 1.2
+                                  : 50000,
+                              barTouchData: BarTouchData(enabled: false),
+                              titlesData: FlTitlesData(
+                                show: true,
+                                bottomTitles: AxisTitles(
+                                  sideTitles: SideTitles(
+                                    showTitles: true,
+                                    getTitlesWidget: (value, meta) {
+                                            if (value.toInt() < reportsProvider.weeklyData.length) {
+                                              final dayData = reportsProvider.weeklyData[value.toInt()];
+                                              final day = dayData['day'] as String;
+                                              // Show date like "11/13"
+                                              return Text(
+                                                day,
+                                                style: const TextStyle(fontSize: 10),
+                                              );
+                                            }
+                                            return const Text('');
+                                          },
+                                  ),
+                                ),
+                                leftTitles: AxisTitles(
+                                  sideTitles: SideTitles(showTitles: false),
+                                ),
+                                topTitles: AxisTitles(
+                                  sideTitles: SideTitles(showTitles: false),
+                                ),
+                                rightTitles: AxisTitles(
+                                  sideTitles: SideTitles(showTitles: false),
+                                ),
+                              ),
+                              gridData: FlGridData(
+                                show: true,
+                                drawVerticalLine: false,
+                                horizontalInterval: reportsProvider.weeklySales / 5,
+                                getDrawingHorizontalLine: (value) {
+                                  return FlLine(
+                                    color: AppColors.divider,
+                                    strokeWidth: 1,
+                                    dashArray: [5, 5],
+                                  );
+                                },
+                              ),
+                              borderData: FlBorderData(show: false),
+                              barGroups: reportsProvider.weeklyData
+                                  .asMap()
+                                  .entries
+                                  .map(
+                                    (entry) => BarChartGroupData(
+                                      x: entry.key,
+                                      barRods: [
+                                        BarChartRodData(
+                                          toY: entry.value['sales'] as double,
+                                          color: entry.key == reportsProvider.weeklyData.length - 1
+                                              ? AppColors.primary
+                                              : AppColors.primary.withOpacity(0.3),
+                                          width: 16,
+                                          borderRadius: const BorderRadius.vertical(
+                                            top: Radius.circular(4),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  )
+                                  .toList(),
                             ),
                           ),
-                          leftTitles: AxisTitles(
-                            sideTitles: SideTitles(showTitles: false),
-                          ),
-                          topTitles: AxisTitles(
-                            sideTitles: SideTitles(showTitles: false),
-                          ),
-                          rightTitles: AxisTitles(
-                            sideTitles: SideTitles(showTitles: false),
-                          ),
                         ),
-                        gridData: FlGridData(
-                          show: true,
-                          drawVerticalLine: false,
-                          horizontalInterval: 10000,
-                          getDrawingHorizontalLine: (value) {
-                            return FlLine(
-                              color: AppColors.divider,
-                              strokeWidth: 1,
-                              dashArray: [5, 5],
-                            );
-                          },
-                        ),
-                        borderData: FlBorderData(show: false),
-                        barGroups: reportsProvider.weeklyData
-                            .asMap()
-                            .entries
-                            .map(
-                              (entry) => BarChartGroupData(
-                                x: entry.key,
-                                barRods: [
-                                  BarChartRodData(
-                                    toY: entry.value['sales'] as double,
-                                    color: entry.key == 3
-                                        ? AppColors.primary
-                                        : AppColors.primary.withOpacity(0.3),
-                                    width: 16,
-                                    borderRadius: const BorderRadius.vertical(
-                                      top: Radius.circular(4),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            )
-                            .toList(),
-                      ),
-                    ),
-                  ),
                 ],
               ),
             ),
@@ -359,6 +407,19 @@ class _ReportsScreenState extends State<ReportsScreen> {
         ),
       ),
     );
+  }
+
+  String _getCurrentPeriodSales(ReportsProvider provider) {
+    switch (_selectedPeriod) {
+      case 'Today':
+        return Formatters.currency(provider.todaySales);
+      case 'This Week':
+        return Formatters.currency(provider.weeklySales);
+      case 'This Month':
+        return Formatters.currency(provider.weeklySales); // Using weekly data for now
+      default:
+        return Formatters.currency(provider.weeklySales);
+    }
   }
 }
 

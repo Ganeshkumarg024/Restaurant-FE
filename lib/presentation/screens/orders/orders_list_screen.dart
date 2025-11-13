@@ -4,8 +4,22 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/formatters.dart';
 import '../../providers/order_provider.dart';
 
-class OrdersListScreen extends StatelessWidget {
+class OrdersListScreen extends StatefulWidget {
   const OrdersListScreen({Key? key}) : super(key: key);
+
+  @override
+  State<OrdersListScreen> createState() => _OrdersListScreenState();
+}
+
+class _OrdersListScreenState extends State<OrdersListScreen> {
+  @override
+  void initState() {
+    super.initState();
+    // Load orders when screen opens
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      context.read<OrderProvider>().loadOrders();
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -84,7 +98,7 @@ class OrdersListScreen extends StatelessWidget {
                                     fontWeight: FontWeight.bold,
                                   ),
                                 ),
-                                _OrderStatusChip(status: order.status),
+                                _OrderStatusChip(status: order.orderStatus),
                               ],
                             ),
                             const SizedBox(height: 8),
@@ -95,9 +109,9 @@ class OrdersListScreen extends StatelessWidget {
                                 fontSize: 14,
                               ),
                             ),
-                            if (order.tableNumber != null)
+                            if (order.tableName != null)
                               Text(
-                                'Table: ${order.tableNumber}',
+                                'Table: ${order.tableName}',
                                 style: const TextStyle(
                                   color: AppColors.textSecondary,
                                   fontSize: 14,
@@ -115,7 +129,7 @@ class OrdersListScreen extends StatelessWidget {
                                   ),
                                 ),
                                 Text(
-                                  Formatters.currency(order.total),
+                                  Formatters.currency(order.totalAmount),
                                   style: const TextStyle(
                                     fontSize: 18,
                                     fontWeight: FontWeight.bold,
@@ -147,7 +161,7 @@ class _OrderStatusChip extends StatelessWidget {
     Color textColor;
     String label;
 
-    switch (status) {
+    switch (status.toLowerCase()) {
       case 'pending':
         backgroundColor = AppColors.warning.withOpacity(0.2);
         textColor = AppColors.warning;

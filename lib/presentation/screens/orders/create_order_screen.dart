@@ -157,10 +157,10 @@ class _CreateOrderScreenState extends State<CreateOrderScreen> with SingleTicker
                 fontWeight: FontWeight.w600,
               ),
               tabs: menuProvider.categories
-                  .map((category) => Tab(text: category))
+                  .map((category) => Tab(text: category.name))
                   .toList(),
               onTap: (index) {
-                menuProvider.setSelectedCategory(menuProvider.categories[index]);
+                menuProvider.setSelectedCategory(menuProvider.categories[index].id);
               },
             ),
           ),
@@ -175,15 +175,15 @@ class _CreateOrderScreenState extends State<CreateOrderScreen> with SingleTicker
                     itemBuilder: (context, index) {
                       final item = menuProvider.menuItems[index];
                       final cartItem = orderProvider.currentOrderItems
-                          .where((orderItem) => orderItem.menuItem.id == item.id)
+                          .where((orderItem) => orderItem.menuItemId == item.id)
                           .firstOrNull;
 
                       return MenuItemCard(
                         menuItem: item,
                         quantity: cartItem?.quantity ?? 0,
                         onAdd: () => orderProvider.addItem(item),
-                        onRemove: () => orderProvider.removeItem(item.id),
-                        onQuantityChanged: (qty) => orderProvider.updateItemQuantity(item.id, qty),
+                        onRemove: () => orderProvider.removeItem(cartItem!.id),
+                        onQuantityChanged: (qty) => orderProvider.updateItemQuantity(cartItem!.id, qty),
                       );
                     },
                   ),

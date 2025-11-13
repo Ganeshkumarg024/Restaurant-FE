@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/services/storage_service.dart';
+import '../../../core/constants/app_constants.dart';
 
 class PaymentGatewaysScreen extends StatefulWidget {
   const PaymentGatewaysScreen({Key? key}) : super(key: key);
@@ -61,10 +63,12 @@ class _PaymentGatewaysScreenState extends State<PaymentGatewaysScreen> {
           final gateway = _gateways[index];
           return _PaymentGatewayCard(
             gateway: gateway,
-            onToggle: (value) {
+            onToggle: (value) async {
               setState(() {
                 _gateways[index] = gateway.copyWith(isEnabled: value);
               });
+              // Save gateway settings locally
+              await _saveGatewaySettings();
             },
             onConfigure: () {
               _showConfigDialog(gateway);
@@ -84,6 +88,9 @@ class _PaymentGatewaysScreenState extends State<PaymentGatewaysScreen> {
   }
 
   void _showConfigDialog(PaymentGateway gateway) {
+    final apiKeyController = TextEditingController();
+    final apiSecretController = TextEditingController();
+
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
@@ -92,6 +99,7 @@ class _PaymentGatewaysScreenState extends State<PaymentGatewaysScreen> {
           mainAxisSize: MainAxisSize.min,
           children: [
             TextField(
+              controller: apiKeyController,
               decoration: const InputDecoration(
                 labelText: 'API Key',
                 border: OutlineInputBorder(),
@@ -99,6 +107,7 @@ class _PaymentGatewaysScreenState extends State<PaymentGatewaysScreen> {
             ),
             const SizedBox(height: 16),
             TextField(
+              controller: apiSecretController,
               decoration: const InputDecoration(
                 labelText: 'API Secret',
                 border: OutlineInputBorder(),
@@ -113,7 +122,23 @@ class _PaymentGatewaysScreenState extends State<PaymentGatewaysScreen> {
             child: const Text('Cancel'),
           ),
           ElevatedButton(
-            onPressed: () {
+            onPressed: () async {
+              // Save API credentials locally
+              final credentials = {
+                'apiKey': apiKeyController.text,
+                'apiSecret': apiSecretController.text,
+              };
+              await StorageService.setObject('${AppConstants.keyPaymentGateways}_${gateway.id}', credentials);
+
+              // Update gateway as configured
+              final index = _gateways.indexWhere((g) => g.id == gateway.id);
+              if (index != -1) {
+                setState(() {
+                  _gateways[index] = gateway.copyWith(isConfigured: true);
+                });
+                await _saveGatewaySettings();
+              }
+
               Navigator.pop(context);
               ScaffoldMessenger.of(context).showSnackBar(
                 SnackBar(
@@ -127,6 +152,18 @@ class _PaymentGatewaysScreenState extends State<PaymentGatewaysScreen> {
         ],
       ),
     );
+  }
+
+  Future<void> _saveGatewaySettings() async {
+    final gatewaySettings = <String, dynamic>{};
+    for (var gateway in _gateways) {
+      gatewaySettings[gateway.id] = {
+        'isEnabled': gateway.isEnabled,
+        'isConfigured': gateway.isConfigured,
+      };
+    }
+
+    await StorageService.setObject(AppConstants.keyPaymentGateways, gatewaySettings);
   }
 
   void _showAddGatewayDialog() {

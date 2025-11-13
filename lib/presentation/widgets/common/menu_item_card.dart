@@ -44,11 +44,11 @@ class MenuItemCard extends StatelessWidget {
               color: AppColors.background,
               borderRadius: BorderRadius.circular(12),
             ),
-            child: menuItem.image != null
+            child: menuItem.imagePath != null
                 ? ClipRRect(
                     borderRadius: BorderRadius.circular(12),
-                    child: Image.asset(
-                      'assets/images/${menuItem.image}',
+                    child: Image.network(
+                      menuItem.imagePath!,
                       fit: BoxFit.cover,
                       errorBuilder: (_, __, ___) => const Icon(
                         Icons.restaurant,
