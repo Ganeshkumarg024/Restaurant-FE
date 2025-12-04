@@ -3,6 +3,7 @@ import '../../../core/theme/app_colors.dart';
 import '../menu/categories_screen.dart';
 import 'restaurant_profile_screen.dart';
 import 'payment_gateways_screen.dart';
+import 'tax_settings_screen.dart';
 
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({Key? key}) : super(key: key);
@@ -96,6 +97,19 @@ class SettingsScreen extends StatelessWidget {
                   context,
                   MaterialPageRoute(
                     builder: (_) => const PaymentGatewaysScreen(),
+                  ),
+                );
+              },
+            ),
+            _SettingsCard(
+              icon: Icons.calculate,
+              title: 'Tax Settings',
+              subtitle: 'Configure tax calculation and percentage.',
+              onTap: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => const TaxSettingsScreen(),
                   ),
                 );
               },

@@ -1,8 +1,10 @@
 import 'package:flutter/foundation.dart';
 import '../../data/services/dashboard_service.dart';
+import '../../data/services/order_service.dart';
 
 class DashboardProvider with ChangeNotifier {
   final DashboardService _dashboardService = DashboardService();
+  final OrderService _orderService = OrderService();
 
   double _todaySales = 0.0;
   int _activeOrdersCount = 0;
@@ -22,6 +24,7 @@ class DashboardProvider with ChangeNotifier {
   String? get errorMessage => _errorMessage;
 
   Future<void> loadDashboardData() async {
+    debugPrint('DashboardProvider: loadDashboardData called');
     _isLoading = true;
     _errorMessage = null;
     notifyListeners();
@@ -46,13 +49,19 @@ class DashboardProvider with ChangeNotifier {
       final dashboardStatsData = results[4] as Map<String, dynamic>;
 
       // Extract values with safe parsing
-      _todaySales = (todaySalesData['totalSales'] as num?)?.toDouble() ?? 0.0;
+      _todaySales = (todaySalesData['amount'] as num?)?.toDouble() ?? 0.0;
       _activeOrdersCount = (activeOrdersData['count'] as num?)?.toInt() ?? 0;
       _pendingPaymentsCount = (pendingPaymentsData['count'] as num?)?.toInt() ?? 0;
-      _tablesOccupied = (tablesOccupiedData['occupied'] as num?)?.toInt() ?? 0;
+      _tablesOccupied = (tablesOccupiedData['count'] as num?)?.toInt() ?? 0;
       _dashboardStats = dashboardStatsData;
 
       debugPrint('DashboardProvider: Loaded data - Sales: ₹$_todaySales, Active: $_activeOrdersCount, Pending: $_pendingPaymentsCount, Tables: $_tablesOccupied');
+
+      // If dashboard APIs return zero, try to calculate from orders
+      if (_todaySales == 0.0 && _activeOrdersCount == 0) {
+        debugPrint('DashboardProvider: Dashboard APIs returned zero, calculating from orders...');
+        await _calculateFromOrders();
+      }
 
       _isLoading = false;
       notifyListeners();
@@ -60,10 +69,61 @@ class DashboardProvider with ChangeNotifier {
       _errorMessage = 'Failed to load dashboard data: ${e.toString()}';
       debugPrint('DashboardProvider: Failed to load dashboard data: $e');
 
-      // Load fallback data
-      _loadFallbackData();
+      // Try to calculate from orders as fallback
+      try {
+        await _calculateFromOrders();
+      } catch (ordersError) {
+        debugPrint('DashboardProvider: Failed to calculate from orders: $ordersError');
+        // Load fallback data only if orders also fail
+        _loadFallbackData();
+      }
+      
       _isLoading = false;
       notifyListeners();
+    }
+  }
+
+  Future<void> _calculateFromOrders() async {
+    try {
+      final orders = await _orderService.getAllOrders();
+      debugPrint('DashboardProvider: Fetched ${orders.length} orders');
+      
+      final now = DateTime.now();
+      final todayStart = DateTime(now.year, now.month, now.day);
+      
+      // Filter today's orders
+      final todayOrders = orders.where((order) {
+        return order.createdAt.isAfter(todayStart) || 
+               order.createdAt.isAtSameMomentAs(todayStart);
+      }).toList();
+      
+      debugPrint('DashboardProvider: Found ${todayOrders.length} orders for today');
+      
+      // Calculate today's sales from completed orders
+      _todaySales = todayOrders
+          .where((order) => order.orderStatus == 'COMPLETED')
+          .fold(0.0, (sum, order) => sum + order.totalAmount);
+      
+      // Count active orders (not completed/cancelled)
+      _activeOrdersCount = orders
+          .where((order) => 
+              order.orderStatus != 'COMPLETED' && 
+              order.orderStatus != 'CANCELLED')
+          .length;
+      
+      // Count pending payments (completed but not paid)
+      _pendingPaymentsCount = orders
+          .where((order) => 
+              order.orderStatus == 'COMPLETED' && 
+              order.totalAmount > 0)
+          .length;
+      
+      debugPrint('DashboardProvider: Calculated from orders - Sales: ₹$_todaySales, Active: $_activeOrdersCount, Pending: $_pendingPaymentsCount');
+      
+      notifyListeners();
+    } catch (e) {
+      debugPrint('DashboardProvider: Error calculating from orders: $e');
+      rethrow;
     }
   }
 

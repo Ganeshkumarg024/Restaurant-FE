@@ -236,19 +236,20 @@ class _CreateOrderScreenState extends State<CreateOrderScreen> with SingleTicker
                       ),
                     ],
                   ),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text(
-                        'Tax (10%)',
-                        style: Theme.of(context).textTheme.bodyMedium,
-                      ),
-                      Text(
-                        '₹${orderProvider.taxAmount.toStringAsFixed(2)}',
-                        style: Theme.of(context).textTheme.bodyMedium,
-                      ),
-                    ],
-                  ),
+                  // Tax row commented out - will be added back with tax settings feature
+                  // Row(
+                  //   mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  //   children: [
+                  //     Text(
+                  //       'Tax (10%)',
+                  //       style: Theme.of(context).textTheme.bodyMedium,
+                  //     ),
+                  //     Text(
+                  //       '₹${orderProvider.taxAmount.toStringAsFixed(2)}',
+                  //       style: Theme.of(context).textTheme.bodyMedium,
+                  //     ),
+                  //   ],
+                  // ),
                   const Divider(height: 24),
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,

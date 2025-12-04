@@ -88,11 +88,12 @@ class _OrderSummaryScreenState extends State<OrderSummaryScreen> {
                     label: 'Subtotal',
                     value: Formatters.currency(orderProvider.subtotal),
                   ),
-                  const SizedBox(height: 8),
-                  _SummaryRow(
-                    label: 'Taxes (GST)',
-                    value: Formatters.currency(orderProvider.taxAmount),
-                  ),
+                  // Tax row commented out - will be added back with tax settings feature
+                  // const SizedBox(height: 8),
+                  // _SummaryRow(
+                  //   label: 'Taxes (GST)',
+                  //   value: Formatters.currency(orderProvider.taxAmount),
+                  // ),
                   const Divider(height: 24),
                   _SummaryRow(
                     label: 'Total',

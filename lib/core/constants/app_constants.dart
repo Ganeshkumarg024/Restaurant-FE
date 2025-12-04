@@ -40,6 +40,7 @@ class AppConstants {
   static const String keyLastSyncTime = 'last_sync_time';
   static const String keyRestaurantProfile = 'restaurant_profile';
   static const String keyPaymentGateways = 'payment_gateways';
+  static const String keyTaxSettings = 'tax_settings';
   static const String keyOfflineOrders = 'offline_orders';
   static const String keyThemeMode = 'theme_mode';
   

@@ -37,7 +37,7 @@ class _HomeScreenState extends State<HomeScreen> {
     super.initState();
     // Load initial data
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      debugPrint('HomeScreen: Loading initial dashboard data');
+      debugPrint('HomeScreen: initState called, loading dashboard data');
       context.read<DashboardProvider>().loadDashboardData();
       // Note: Other providers load data when their screens are opened
     });
@@ -70,6 +70,12 @@ class _HomeScreenState extends State<HomeScreen> {
           setState(() {
             _currentIndex = index;
           });
+          
+          // Reload dashboard data when home tab is selected
+          if (index == 0) {
+            debugPrint('HomeScreen: Home tab selected, reloading dashboard data');
+            context.read<DashboardProvider>().loadDashboardData();
+          }
         },
         type: BottomNavigationBarType.fixed,
         selectedItemColor: AppColors.primary,

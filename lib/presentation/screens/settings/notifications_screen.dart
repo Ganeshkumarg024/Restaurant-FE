@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../data/services/notification_service.dart';
 
 class NotificationsScreen extends StatefulWidget {
   const NotificationsScreen({Key? key}) : super(key: key);
@@ -9,6 +10,8 @@ class NotificationsScreen extends StatefulWidget {
 }
 
 class _NotificationsScreenState extends State<NotificationsScreen> {
+  final _notificationService = NotificationService();
+  
   bool _orderNotifications = true;
   bool _paymentNotifications = true;
   bool _inventoryAlerts = false;
@@ -16,6 +19,82 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   bool _emailNotifications = true;
   bool _pushNotifications = true;
   bool _smsNotifications = false;
+  
+  bool _isLoading = true;
+  bool _isSaving = false;
+  String? _errorMessage;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadPreferences();
+  }
+
+  Future<void> _loadPreferences() async {
+    setState(() {
+      _isLoading = true;
+      _errorMessage = null;
+    });
+
+    try {
+      final prefs = await _notificationService.getNotificationPreferences();
+      
+      setState(() {
+        _orderNotifications = prefs.orderNotifications;
+        _paymentNotifications = prefs.paymentNotifications;
+        _inventoryAlerts = prefs.inventoryAlerts;
+        _dailyReports = prefs.dailyReports;
+        _emailNotifications = prefs.emailNotifications;
+        _pushNotifications = prefs.pushNotifications;
+        _smsNotifications = prefs.smsNotifications;
+        _isLoading = false;
+      });
+    } catch (e) {
+      setState(() {
+        _isLoading = false;
+        _errorMessage = 'Failed to load preferences: ${e.toString()}';
+      });
+    }
+  }
+
+  Future<void> _savePreferences() async {
+    setState(() => _isSaving = true);
+
+    try {
+      final request = UpdateNotificationPreferencesRequest(
+        orderNotifications: _orderNotifications,
+        paymentNotifications: _paymentNotifications,
+        inventoryAlerts: _inventoryAlerts,
+        dailyReports: _dailyReports,
+        emailNotifications: _emailNotifications,
+        pushNotifications: _pushNotifications,
+        smsNotifications: _smsNotifications,
+      );
+
+      await _notificationService.updateNotificationPreferences(request);
+
+      setState(() => _isSaving = false);
+
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Notification settings saved!'),
+            backgroundColor: AppColors.success,
+          ),
+        );
+      }
+    } catch (e) {
+      setState(() => _isSaving = false);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Failed to save: ${e.toString()}'),
+            backgroundColor: AppColors.error,
+          ),
+        );
+      }
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -27,7 +106,35 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
           onPressed: () => Navigator.pop(context),
         ),
       ),
-      body: ListView(
+      body: _isLoading
+          ? const Center(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  CircularProgressIndicator(),
+                  SizedBox(height: 16),
+                  Text('Loading preferences...'),
+                ],
+              ),
+            )
+          : _errorMessage != null
+              ? Center(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(Icons.error_outline, size: 64, color: AppColors.error),
+                      SizedBox(height: 16),
+                      Text(_errorMessage!, style: TextStyle(color: AppColors.error)),
+                      SizedBox(height: 16),
+                      ElevatedButton.icon(
+                        onPressed: _loadPreferences,
+                        icon: Icon(Icons.refresh),
+                        label: Text('Retry'),
+                      ),
+                    ],
+                  ),
+                )
+              : ListView(
         padding: const EdgeInsets.all(16),
         children: [
           _SectionTitle(title: 'Notification Types'),
@@ -90,15 +197,14 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
           SizedBox(
             width: double.infinity,
             child: ElevatedButton(
-              onPressed: () {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text('Notification settings saved!'),
-                    backgroundColor: AppColors.success,
-                  ),
-                );
-              },
-              child: const Text('Save Preferences'),
+              onPressed: _isSaving ? null : _savePreferences,
+              child: _isSaving
+                  ? const SizedBox(
+                      height: 20,
+                      width: 20,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Text('Save Preferences'),
             ),
           ),
         ],

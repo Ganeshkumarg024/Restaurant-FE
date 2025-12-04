@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../../core/theme/app_colors.dart';
-import '../../../core/services/storage_service.dart';
-import '../../../core/constants/app_constants.dart';
+import '../../../data/services/payment_gateway_service.dart';
 
 class PaymentGatewaysScreen extends StatefulWidget {
   const PaymentGatewaysScreen({Key? key}) : super(key: key);
@@ -11,40 +10,36 @@ class PaymentGatewaysScreen extends StatefulWidget {
 }
 
 class _PaymentGatewaysScreenState extends State<PaymentGatewaysScreen> {
-  final List<PaymentGateway> _gateways = [
-    PaymentGateway(
-      id: 'razorpay',
-      name: 'Razorpay',
-      icon: Icons.payment,
-      description: 'Accept UPI, cards, and net banking',
-      isEnabled: true,
-      isConfigured: true,
-    ),
-    PaymentGateway(
-      id: 'stripe',
-      name: 'Stripe',
-      icon: Icons.credit_card,
-      description: 'International card payments',
-      isEnabled: false,
-      isConfigured: false,
-    ),
-    PaymentGateway(
-      id: 'paytm',
-      name: 'Paytm',
-      icon: Icons.account_balance_wallet,
-      description: 'Paytm wallet and UPI',
-      isEnabled: true,
-      isConfigured: true,
-    ),
-    PaymentGateway(
-      id: 'phonepe',
-      name: 'PhonePe',
-      icon: Icons.phone_android,
-      description: 'PhonePe payments',
-      isEnabled: false,
-      isConfigured: false,
-    ),
-  ];
+  final _paymentGatewayService = PaymentGatewayService();
+  List<PaymentGatewayDto> _gateways = [];
+  bool _isLoading = true;
+  String? _errorMessage;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadGateways();
+  }
+
+  Future<void> _loadGateways() async {
+    setState(() {
+      _isLoading = true;
+      _errorMessage = null;
+    });
+
+    try {
+      final gateways = await _paymentGatewayService.getPaymentGateways();
+      setState(() {
+        _gateways = gateways;
+        _isLoading = false;
+      });
+    } catch (e) {
+      setState(() {
+        _isLoading = false;
+        _errorMessage = 'Failed to load payment gateways: ${e.toString()}';
+      });
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -56,7 +51,26 @@ class _PaymentGatewaysScreenState extends State<PaymentGatewaysScreen> {
           onPressed: () => Navigator.pop(context),
         ),
       ),
-      body: ListView.builder(
+      body: _isLoading
+          ? const Center(child: CircularProgressIndicator())
+          : _errorMessage != null
+              ? Center(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(Icons.error_outline, size: 64, color: AppColors.error),
+                      SizedBox(height: 16),
+                      Text(_errorMessage!, style: TextStyle(color: AppColors.error)),
+                      SizedBox(height: 16),
+                      ElevatedButton.icon(
+                        onPressed: _loadGateways,
+                        icon: Icon(Icons.refresh),
+                        label: Text('Retry'),
+                      ),
+                    ],
+                  ),
+                )
+              : ListView.builder(
         padding: const EdgeInsets.all(16),
         itemCount: _gateways.length,
         itemBuilder: (context, index) {
@@ -64,11 +78,27 @@ class _PaymentGatewaysScreenState extends State<PaymentGatewaysScreen> {
           return _PaymentGatewayCard(
             gateway: gateway,
             onToggle: (value) async {
-              setState(() {
-                _gateways[index] = gateway.copyWith(isEnabled: value);
-              });
-              // Save gateway settings locally
-              await _saveGatewaySettings();
+              try {
+                await _paymentGatewayService.toggleGateway(gateway.id, value);
+                await _loadGateways(); // Reload to get updated state
+                if (mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text('${gateway.name} ${value ? "enabled" : "disabled"}'),
+                      backgroundColor: AppColors.success,
+                    ),
+                  );
+                }
+              } catch (e) {
+                if (mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text('Failed to update gateway: ${e.toString()}'),
+                      backgroundColor: AppColors.error,
+                    ),
+                  );
+                }
+              }
             },
             onConfigure: () {
               _showConfigDialog(gateway);
@@ -87,7 +117,7 @@ class _PaymentGatewaysScreenState extends State<PaymentGatewaysScreen> {
     );
   }
 
-  void _showConfigDialog(PaymentGateway gateway) {
+  void _showConfigDialog(PaymentGatewayDto gateway) {
     final apiKeyController = TextEditingController();
     final apiSecretController = TextEditingController();
 
@@ -121,49 +151,44 @@ class _PaymentGatewaysScreenState extends State<PaymentGatewaysScreen> {
             onPressed: () => Navigator.pop(context),
             child: const Text('Cancel'),
           ),
-          ElevatedButton(
+            ElevatedButton(
             onPressed: () async {
-              // Save API credentials locally
-              final credentials = {
-                'apiKey': apiKeyController.text,
-                'apiSecret': apiSecretController.text,
-              };
-              await StorageService.setObject('${AppConstants.keyPaymentGateways}_${gateway.id}', credentials);
+              try {
+                final request = UpdateGatewayConfigRequest(
+                  apiKey: apiKeyController.text,
+                  apiSecret: apiSecretController.text,
+                );
+                
+                await _paymentGatewayService.updateGatewayConfig(gateway.id, request);
+                await _loadGateways(); // Reload to get updated state
 
-              // Update gateway as configured
-              final index = _gateways.indexWhere((g) => g.id == gateway.id);
-              if (index != -1) {
-                setState(() {
-                  _gateways[index] = gateway.copyWith(isConfigured: true);
-                });
-                await _saveGatewaySettings();
+                Navigator.pop(context);
+                if (mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text('${gateway.name} configured successfully!'),
+                      backgroundColor: AppColors.success,
+                    ),
+                  );
+                }
+              } catch (e) {
+                Navigator.pop(context);
+                if (mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text('Failed to configure: ${e.toString()}'),
+                      backgroundColor: AppColors.error,
+                    ),
+                  );
+                }
               }
-
-              Navigator.pop(context);
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  content: Text('${gateway.name} configured successfully!'),
-                  backgroundColor: AppColors.success,
-                ),
-              );
             },
             child: const Text('Save'),
           ),
         ],
       ),
     );
-  }
 
-  Future<void> _saveGatewaySettings() async {
-    final gatewaySettings = <String, dynamic>{};
-    for (var gateway in _gateways) {
-      gatewaySettings[gateway.id] = {
-        'isEnabled': gateway.isEnabled,
-        'isConfigured': gateway.isConfigured,
-      };
-    }
-
-    await StorageService.setObject(AppConstants.keyPaymentGateways, gatewaySettings);
   }
 
   void _showAddGatewayDialog() {
@@ -183,44 +208,40 @@ class _PaymentGatewaysScreenState extends State<PaymentGatewaysScreen> {
   }
 }
 
-class PaymentGateway {
-  final String id;
-  final String name;
-  final IconData icon;
-  final String description;
-  final bool isEnabled;
-  final bool isConfigured;
+// Helper function to map gateway type to icon
+IconData _getGatewayIcon(String type) {
+  switch (type.toLowerCase()) {
+    case 'razorpay':
+      return Icons.payment;
+    case 'stripe':
+      return Icons.credit_card;
+    case 'paytm':
+      return Icons.account_balance_wallet;
+    case 'phonepe':
+      return Icons.phone_android;
+    default:
+      return Icons.payment;
+  }
+}
 
-  PaymentGateway({
-    required this.id,
-    required this.name,
-    required this.icon,
-    required this.description,
-    required this.isEnabled,
-    required this.isConfigured,
-  });
-
-  PaymentGateway copyWith({
-    String? id,
-    String? name,
-    IconData? icon,
-    String? description,
-    bool? isEnabled,
-    bool? isConfigured,
-  }) {
-    return PaymentGateway(
-      id: id ?? this.id,
-      name: name ?? this.name,
-      icon: icon ?? this.icon,
-      description: description ?? this.description,
-      isEnabled: isEnabled ?? this.isEnabled,
-      isConfigured: isConfigured ?? this.isConfigured,
-    );
+// Helper function to get gateway description
+String _getGatewayDescription(String type) {
+  switch (type.toLowerCase()) {
+    case 'razorpay':
+      return 'Accept UPI, cards, and net banking';
+    case 'stripe':
+      return 'International card payments';
+    case 'paytm':
+      return 'Paytm wallet and UPI';
+    case 'phonepe':
+      return 'PhonePe payments';
+    default:
+      return 'Payment gateway';
   }
 }
 
 class _PaymentGatewayCard extends StatelessWidget {
-  final PaymentGateway gateway;
+  final PaymentGatewayDto gateway;
   final Function(bool) onToggle;
   final VoidCallback onConfigure;
 
@@ -232,6 +253,9 @@ class _PaymentGatewayCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final icon = _getGatewayIcon(gateway.type);
+    final description = _getGatewayDescription(gateway.type);
+    
     return Container(
       margin: const EdgeInsets.only(bottom: 16),
       child: Material(
@@ -253,7 +277,7 @@ class _PaymentGatewayCard extends StatelessWidget {
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Icon(
-                  gateway.icon,
+                  icon,
                   color: gateway.isEnabled ? AppColors.primary : AppColors.textSecondary,
                   size: 28,
                 ),
@@ -296,7 +320,7 @@ class _PaymentGatewayCard extends StatelessWidget {
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      gateway.description,
+                      description,
                       style: const TextStyle(
                         fontSize: 13,
                         color: AppColors.textSecondary,

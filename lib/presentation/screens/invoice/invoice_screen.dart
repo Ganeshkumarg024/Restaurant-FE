@@ -1,14 +1,57 @@
 import 'package:flutter/material.dart';
-import 'package:qr_flutter/qr_flutter.dart';
+import 'package:cached_network_image/cached_network_image.dart';
+import 'dart:io';
+import 'package:path_provider/path_provider.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../core/services/printing_service.dart';
+import '../../../core/services/storage_service.dart';
 import '../../../data/models/order_model.dart';
+import '../../../data/services/billing_service.dart';
+import '../../../data/services/restaurant_service.dart';
 
-class InvoiceScreen extends StatelessWidget {
+class InvoiceScreen extends StatefulWidget {
   final OrderModel order;
 
   const InvoiceScreen({Key? key, required this.order}) : super(key: key);
+
+  @override
+  State<InvoiceScreen> createState() => _InvoiceScreenState();
+}
+
+class _InvoiceScreenState extends State<InvoiceScreen> {
+  final _restaurantService = RestaurantService();
+  String _restaurantName = 'Loading...';
+  String _restaurantAddress = '';
+  String? _logoUrl;
+  bool _isLoading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadRestaurantProfile();
+  }
+
+  Future<void> _loadRestaurantProfile() async {
+    try {
+      final profile = await _restaurantService.getRestaurantProfile();
+      setState(() {
+        _restaurantName = profile.name;
+        _restaurantAddress = '${profile.address}, ${profile.city}, ${profile.zipCode}';
+        // Load logo from local storage (base64) instead of backend URL
+        _logoUrl = StorageService.getString('restaurant_logo');
+        _isLoading = false;
+      });
+    } catch (e) {
+      // Use default values if profile loading fails
+      setState(() {
+        _restaurantName = 'The Golden Spoon';
+        _restaurantAddress = 'Restaurant Address';
+        _logoUrl = StorageService.getString('restaurant_logo');
+        _isLoading = false;
+      });
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -41,41 +84,62 @@ class InvoiceScreen extends StatelessWidget {
                 children: [
                   // Restaurant Header
                   Text(
-                    'The Grand Eatery',
+                    _restaurantName,
                     style: Theme.of(context).textTheme.headlineMedium?.copyWith(
                       fontWeight: FontWeight.bold,
                     ),
+                    textAlign: TextAlign.center,
                   ),
                   const SizedBox(height: 8),
-                  const Text(
-                    '123 Gourmet Lane, Foodie City, 45678',
-                    style: TextStyle(
+                  Text(
+                    _restaurantAddress,
+                    style: const TextStyle(
                       color: AppColors.textSecondary,
                       fontSize: 14,
                     ),
+                    textAlign: TextAlign.center,
                   ),
                   const SizedBox(height: 24),
 
-                  // QR Code
+                  // Restaurant Logo
                   Container(
-                    padding: const EdgeInsets.all(16),
+                    width: 120,
+                    height: 120,
                     decoration: BoxDecoration(
                       border: Border.all(color: AppColors.border),
                       borderRadius: BorderRadius.circular(12),
                     ),
-                    child: QrImageView(
-                      data: 'INVOICE-${order.orderNumber}',
-                      version: QrVersions.auto,
-                      size: 200,
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(12),
+                      child: _logoUrl != null
+                        ? CachedNetworkImage(
+                            imageUrl: _logoUrl!,
+                            fit: BoxFit.contain,
+                            placeholder: (context, url) => const Center(
+                              child: CircularProgressIndicator(),
+                            ),
+                            errorWidget: (context, url, error) => const Icon(
+                              Icons.restaurant,
+                              size: 60,
+                              color: AppColors.primary,
+                            ),
+                          )
+                        : const Icon(
+                            Icons.restaurant,
+                            size: 60,
+                            color: AppColors.primary,
+                          ),
                     ),
                   ),
                   const SizedBox(height: 16),
-                  const Text(
-                    'Scan to Pay or Validate',
-                    style: TextStyle(
+                  Text(
+                    _restaurantName,
+                    style: const TextStyle(
                       color: AppColors.textSecondary,
                       fontSize: 14,
+                      fontWeight: FontWeight.w600,
                     ),
+                    textAlign: TextAlign.center,
                   ),
 
                   const SizedBox(height: 24),
@@ -85,20 +149,20 @@ class InvoiceScreen extends StatelessWidget {
                   // Invoice Details
                   _InvoiceRow(
                     label: 'Invoice #',
-                    value: order.orderNumber,
+                    value: widget.order.orderNumber,
                   ),
                   _InvoiceRow(
                     label: 'Date',
-                    value: Formatters.date(order.createdAt),
+                    value: Formatters.date(widget.order.createdAt),
                   ),
                   _InvoiceRow(
                     label: 'Time',
-                    value: Formatters.time(order.createdAt),
+                    value: Formatters.time(widget.order.createdAt),
                   ),
-                  if (order.tableName != null)
+                  if (widget.order.tableName != null)
                     _InvoiceRow(
                       label: 'Table #',
-                      value: order.tableName!,
+                      value: widget.order.tableName!,
                     ),
 
                   const SizedBox(height: 24),
@@ -142,7 +206,7 @@ class InvoiceScreen extends StatelessWidget {
                   const SizedBox(height: 12),
 
                   // Order Items
-                  ...order.items.map((item) {
+                  ...widget.order.items.map((item) {
                     return Padding(
                       padding: const EdgeInsets.only(bottom: 12),
                       child: Row(
@@ -182,15 +246,15 @@ class InvoiceScreen extends StatelessWidget {
                   // Totals
                   _InvoiceRow(
                     label: 'Subtotal',
-                    value: Formatters.currency(order.subtotal),
+                    value: Formatters.currency(widget.order.subtotal),
                   ),
                   _InvoiceRow(
                     label: 'Tax',
-                    value: Formatters.currency(order.taxAmount),
+                    value: Formatters.currency(widget.order.taxAmount),
                   ),
                   _InvoiceRow(
                     label: 'Service Charge',
-                    value: Formatters.currency(order.serviceCharge),
+                    value: Formatters.currency(widget.order.serviceCharge),
                   ),
                   const SizedBox(height: 16),
                   Row(
@@ -203,7 +267,7 @@ class InvoiceScreen extends StatelessWidget {
                         ),
                       ),
                       Text(
-                        Formatters.currency(order.totalAmount),
+                        Formatters.currency(widget.order.totalAmount),
                         style: Theme.of(context).textTheme.headlineSmall?.copyWith(
                           fontWeight: FontWeight.bold,
                           color: AppColors.primary,
@@ -227,86 +291,79 @@ class InvoiceScreen extends StatelessWidget {
             // Action Buttons
             Padding(
               padding: const EdgeInsets.all(16),
-              child: Row(
+              child: Column(
                 children: [
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      onPressed: () async {
-                        try {
-                          await PrintingService.printInvoice(order);
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(content: Text('Invoice sent to printer')),
-                          );
-                        } catch (e) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(content: Text('Print failed: ${e.toString()}')),
-                          );
-                        }
-                      },
-                      icon: const Icon(Icons.print, color: AppColors.textPrimary),
-                      label: const Text(
-                        'Print',
-                        style: TextStyle(color: AppColors.textPrimary),
-                      ),
-                      style: OutlinedButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(vertical: 16),
-                        side: const BorderSide(color: AppColors.border),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      onPressed: () async {
-                        try {
-                          await PrintingService.shareInvoice(order);
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(content: Text('Invoice shared successfully')),
-                          );
-                        } catch (e) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(content: Text('Share failed: ${e.toString()}')),
-                          );
-                        }
-                      },
-                      icon: const Icon(Icons.share, color: AppColors.textPrimary),
-                      label: const Text(
-                        'Share',
-                        style: TextStyle(color: AppColors.textPrimary),
-                      ),
-                      style: OutlinedButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(vertical: 16),
-                        side: const BorderSide(color: AppColors.border),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
+                  // Thermal Printer Button (57mm POS Roll)
+                  SizedBox(
+                    width: double.infinity,
                     child: ElevatedButton.icon(
                       onPressed: () async {
                         try {
-                          // TODO: Implement download using billing service
-                          // For now, show a message
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(content: Text('Download feature coming soon')),
+                          await PrintingService.printThermalInvoice(
+                            widget.order,
+                            _restaurantName,
+                            _restaurantAddress,
                           );
+                          if (mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(content: Text('Sending to thermal printer...')),
+                            );
+                          }
                         } catch (e) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(content: Text('Download failed: ${e.toString()}')),
-                          );
+                          if (mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(content: Text('Print failed: ${e.toString()}')),
+                            );
+                          }
                         }
                       },
-                      icon: const Icon(Icons.download),
-                      label: const Text('Download'),
+                      icon: const Icon(Icons.print, color: Colors.white),
+                      label: const Text(
+                        'Print (Thermal 57mm)',
+                        style: TextStyle(color: Colors.white, fontSize: 16),
+                      ),
                       style: ElevatedButton.styleFrom(
                         backgroundColor: AppColors.primary,
                         padding: const EdgeInsets.symmetric(vertical: 16),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  // Download PDF Button
+                  SizedBox(
+                    width: double.infinity,
+                    child: OutlinedButton.icon(
+                      onPressed: () async {
+                        try {
+                          await PrintingService.downloadInvoice(
+                            widget.order,
+                            _restaurantName,
+                            _restaurantAddress,
+                          );
+                          if (mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(content: Text('Invoice PDF ready to download')),
+                            );
+                          }
+                        } catch (e) {
+                          if (mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(content: Text('Download failed: ${e.toString()}')),
+                            );
+                          }
+                        }
+                      },
+                      icon: const Icon(Icons.download, color: AppColors.primary),
+                      label: const Text(
+                        'Download PDF',
+                        style: TextStyle(color: AppColors.primary, fontSize: 16),
+                      ),
+                      style: OutlinedButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(vertical: 16),
+                        side: const BorderSide(color: AppColors.primary, width: 2),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(12),
                         ),

@@ -48,17 +48,23 @@ class ReportsProvider with ChangeNotifier {
         endDate: endDate,
       );
 
+      // Calculate total revenue from product-wise data
+      final totalRevenue = productWiseData.fold(0.0, (sum, item) =>
+        sum + ((item['totalRevenue'] as num?)?.toDouble() ?? 0.0));
+
       // Process day-wise data for today
       if (dayWiseData.isNotEmpty) {
         final todayData = dayWiseData.first;
-        _todaySales = (todayData['totalSales'] as num?)?.toDouble() ?? 0.0;
+        final dayWiseSales = (todayData['totalSales'] as num?)?.toDouble() ?? 0.0;
+        
+        // Use product-wise revenue if day-wise sales is zero
+        _todaySales = dayWiseSales > 0 ? dayWiseSales : totalRevenue;
         _totalOrders = (todayData['totalOrders'] as num?)?.toInt() ?? 0;
         _averageOrderValue = _totalOrders > 0 ? _todaySales / _totalOrders : 0.0;
         _taxCollected = (todayData['taxCollected'] as num?)?.toDouble() ?? 0.0;
       } else {
         // Calculate from product-wise data
-        _todaySales = productWiseData.fold(0.0, (sum, item) =>
-          sum + ((item['totalRevenue'] as num?)?.toDouble() ?? 0.0));
+        _todaySales = totalRevenue;
         _totalOrders = productWiseData.fold(0, (sum, item) =>
           sum + ((item['totalQuantity'] as num?)?.toInt() ?? 0));
         _averageOrderValue = _totalOrders > 0 ? _todaySales / _totalOrders : 0.0;
@@ -66,6 +72,34 @@ class ReportsProvider with ChangeNotifier {
       }
 
       debugPrint('ReportsProvider: Today sales: ₹$_todaySales, Orders: $_totalOrders, Average: ₹$_averageOrderValue');
+
+      // Create hourly data for today's chart (last 7 hours or simplified view)
+      final now = DateTime.now();
+      _weeklyData = List.generate(7, (index) {
+        final hour = now.hour - (6 - index);
+        final displayHour = hour >= 0 ? hour : 0;
+        
+        // Distribute today's sales across hours (simplified)
+        final sales = _todaySales > 0 
+          ? (_todaySales / 7) * (0.5 + (index / 7))
+          : 0.0;
+
+        return {
+          'day': '${displayHour.toString().padLeft(2, '0')}:00',
+          'sales': sales,
+        };
+      });
+
+      // Process top selling items
+      _topSellingItems = productWiseData.take(5).map((data) {
+        return {
+          'name': data['itemName'] ?? 'Unknown Item',
+          'sold': (data['totalQuantity'] as num?)?.toInt() ?? 0,
+          'revenue': (data['totalRevenue'] as num?)?.toDouble() ?? 0.0,
+        };
+      }).toList();
+
+      debugPrint('ReportsProvider: Created ${_weeklyData.length} hourly data points for today');
 
       _isLoading = false;
       notifyListeners();
@@ -98,7 +132,7 @@ class ReportsProvider with ChangeNotifier {
         endDate: endDate,
       );
 
-      // Always create 7 days of data for the chart
+      // Calculate total revenue from product-wise data
       final totalRevenue = productWiseData.fold(0.0, (sum, item) =>
         sum + ((item['totalRevenue'] as num?)?.toDouble() ?? 0.0));
 
@@ -118,8 +152,13 @@ class ReportsProvider with ChangeNotifier {
           },
         ).firstOrNull;
 
-        final sales = dayData != null
+        // Use day-wise sales if available and > 0, otherwise distribute total revenue
+        final dayWiseSales = dayData != null
           ? (dayData['totalSales'] as num?)?.toDouble() ?? 0.0
+          : 0.0;
+        
+        final sales = dayWiseSales > 0
+          ? dayWiseSales
           : (totalRevenue / 7) * (0.5 + (index / 7)); // Distribute across days
 
         return {
@@ -130,9 +169,10 @@ class ReportsProvider with ChangeNotifier {
 
       debugPrint('ReportsProvider: Created 7 data points for chart');
 
-      debugPrint('ReportsProvider: Weekly data created with ${weeklyData.length} points');
+      debugPrint('ReportsProvider: Weekly data created with ${_weeklyData.length} points');
 
-      _weeklySales = _weeklyData.fold(0.0, (sum, data) => sum + (data['sales'] as double));
+      // Use total revenue directly instead of summing distributed chart values
+      _weeklySales = totalRevenue;
 
       // Process top selling items
       _topSellingItems = productWiseData.take(5).map((data) {
@@ -201,8 +241,13 @@ class ReportsProvider with ChangeNotifier {
           },
         ).firstOrNull;
 
-        final sales = dayData != null
+        // Use day-wise sales if available and > 0, otherwise distribute total revenue
+        final dayWiseSales = dayData != null
           ? (dayData['totalSales'] as num?)?.toDouble() ?? 0.0
+          : 0.0;
+        
+        final sales = dayWiseSales > 0
+          ? dayWiseSales
           : (totalRevenue / 7) * (0.5 + (index / 7));
 
         return {
@@ -211,7 +256,8 @@ class ReportsProvider with ChangeNotifier {
         };
       });
 
-      _weeklySales = _weeklyData.fold(0.0, (sum, data) => sum + (data['sales'] as double));
+      // Use total revenue directly instead of summing distributed chart values
+      _weeklySales = totalRevenue;
 
       _isLoading = false;
       notifyListeners();

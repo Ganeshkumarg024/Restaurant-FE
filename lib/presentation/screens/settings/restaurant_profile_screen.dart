@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:image_picker/image_picker.dart';
+import 'dart:io';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/services/storage_service.dart';
-import '../../../core/constants/app_constants.dart';
+import '../../../data/services/restaurant_service.dart';
 import '../../widgets/common/custom_text_field.dart';
 import '../../widgets/common/custom_button.dart';
 
@@ -14,17 +17,64 @@ class RestaurantProfileScreen extends StatefulWidget {
 
 class _RestaurantProfileScreenState extends State<RestaurantProfileScreen> {
   final _formKey = GlobalKey<FormState>();
-  final _nameController = TextEditingController(text: 'The Golden Spoon');
-  final _emailController = TextEditingController(text: 'info@goldenspoon.com');
-  final _phoneController = TextEditingController(text: '+91 98765 43210');
-  final _addressController = TextEditingController(text: '123 Food Street, Mumbai');
-  final _cityController = TextEditingController(text: 'Mumbai');
-  final _stateController = TextEditingController(text: 'Maharashtra');
-  final _zipController = TextEditingController(text: '400001');
-  final _gstController = TextEditingController(text: '27AABCU9603R1ZM');
-  final _fssaiController = TextEditingController(text: '10012021000163');
+  final _restaurantService = RestaurantService();
+  
+  final _nameController = TextEditingController();
+  final _emailController = TextEditingController();
+  final _phoneController = TextEditingController();
+  final _addressController = TextEditingController();
+  final _cityController = TextEditingController();
+  final _stateController = TextEditingController();
+  final _zipController = TextEditingController();
+  final _gstController = TextEditingController();
+  final _fssaiController = TextEditingController();
   
   bool _isLoading = false;
+  bool _isInitialLoading = true;
+  String? _errorMessage;
+  String? _logoUrl;
+  File? _selectedLogoFile;
+  String? _selectedLogoPath;
+  XFile? _selectedLogoXFile;
+  final ImagePicker _imagePicker = ImagePicker();
+
+  @override
+  void initState() {
+    super.initState();
+    _loadProfile();
+  }
+
+  Future<void> _loadProfile() async {
+    setState(() {
+      _isInitialLoading = true;
+      _errorMessage = null;
+    });
+
+    try {
+      final profile = await _restaurantService.getRestaurantProfile();
+      
+      _nameController.text = profile.name;
+      _emailController.text = profile.email;
+      _phoneController.text = profile.phone;
+      _addressController.text = profile.address ?? '';
+      _cityController.text = profile.city ?? '';
+      _stateController.text = profile.state ?? '';
+      _zipController.text = profile.zipCode ?? '';
+      _gstController.text = profile.gstNumber ?? '';
+      _fssaiController.text = profile.fssaiLicense ?? '';
+      
+      // Load logo from local storage (base64)
+      // Note: We don't use profile.logoUrl because backend requires auth for static files
+      _logoUrl = StorageService.getString('restaurant_logo');
+      
+      setState(() => _isInitialLoading = false);
+    } catch (e) {
+      setState(() {
+        _isInitialLoading = false;
+        _errorMessage = 'Failed to load profile: ${e.toString()}';
+      });
+    }
+  }
 
   @override
   void dispose() {
@@ -40,51 +90,121 @@ class _RestaurantProfileScreenState extends State<RestaurantProfileScreen> {
     super.dispose();
   }
 
+  Future<void> _pickLogo() async {
+    try {
+      final XFile? image = await _imagePicker.pickImage(
+        source: ImageSource.gallery,
+        maxWidth: 512,
+        maxHeight: 512,
+        imageQuality: 85,
+      );
+      
+      if (image != null) {
+        setState(() {
+          _selectedLogoXFile = image;
+          _selectedLogoPath = image.path;
+          if (!kIsWeb) {
+            _selectedLogoFile = File(image.path);
+          }
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Failed to pick image: ${e.toString()}'),
+            backgroundColor: AppColors.error,
+          ),
+        );
+      }
+    }
+  }
+
   Future<void> _saveProfile() async {
     if (_formKey.currentState!.validate()) {
       setState(() => _isLoading = true);
 
       try {
-        // Save profile data locally
-        final profileData = {
-          'name': _nameController.text,
-          'email': _emailController.text,
-          'phone': _phoneController.text,
-          'address': _addressController.text,
-          'city': _cityController.text,
-          'state': _stateController.text,
-          'zipCode': _zipController.text,
-          'gstNumber': _gstController.text,
-          'fssaiLicense': _fssaiController.text,
-        };
+        final request = UpdateRestaurantProfileRequest(
+          name: _nameController.text,
+          email: _emailController.text,
+          phone: _phoneController.text,
+          address: _addressController.text.isEmpty ? null : _addressController.text,
+          city: _cityController.text.isEmpty ? null : _cityController.text,
+          state: _stateController.text.isEmpty ? null : _stateController.text,
+          zipCode: _zipController.text.isEmpty ? null : _zipController.text,
+          gstNumber: _gstController.text.isEmpty ? null : _gstController.text,
+          fssaiLicense: _fssaiController.text.isEmpty ? null : _fssaiController.text,
+        );
 
-        await StorageService.setObject(AppConstants.keyRestaurantProfile, profileData);
+        // Upload logo if selected - use base64 for web compatibility
+        if (_selectedLogoXFile != null) {
+          try {
+            // Save reference before clearing
+            final logoFile = _selectedLogoXFile!;
+            
+            // Convert to base64 data URL
+            final logoDataUrl = await _restaurantService.uploadLogoAsBase64(logoFile);
+            
+            // Save to local storage
+            await StorageService.setString('restaurant_logo', logoDataUrl);
+            
+            setState(() {
+              _logoUrl = logoDataUrl;
+              // Clear selected file after successful upload
+              _selectedLogoXFile = null;
+              _selectedLogoPath = null;
+              _selectedLogoFile = null;
+            });
+            
+            // Also try to upload to backend (optional, will fail gracefully)
+            try {
+              await _restaurantService.uploadLogo(logoFile);
+            } catch (e) {
+              debugPrint('Backend logo upload failed (using local storage): $e');
+            }
+          } catch (e) {
+            debugPrint('Logo processing failed: $e');
+          }
+        }
 
-        // Simulate API call delay
-        await Future.delayed(const Duration(seconds: 1));
+        await _restaurantService.updateRestaurantProfile(request);
 
         setState(() => _isLoading = false);
 
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
-              content: Text('Profile updated successfully!'),
+              content: Text('Profile updated successfully'),
               backgroundColor: AppColors.success,
             ),
           );
+          
+          // Reload profile to get updated data
+          await _loadProfile();
         }
       } catch (e) {
         setState(() => _isLoading = false);
+
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
-              content: Text('Error saving profile: ${e.toString()}'),
+              content: Text('Failed to update profile: ${e.toString()}'),
               backgroundColor: AppColors.error,
             ),
           );
         }
       }
     }
+  }
+  
+  // Helper to build full logo URL from path
+  String _buildFullLogoUrl(String logoPath) {
+    if (logoPath.startsWith('http://') || logoPath.startsWith('https://')) {
+      return logoPath;
+    }
+    final cleanPath = logoPath.startsWith('./') ? logoPath.substring(2) : logoPath;
+    return 'https://restaurant-be-qunu.onrender.com//$cleanPath';
   }
 
   @override
@@ -97,7 +217,39 @@ class _RestaurantProfileScreenState extends State<RestaurantProfileScreen> {
           onPressed: () => Navigator.pop(context),
         ),
       ),
-      body: SingleChildScrollView(
+      body: _isInitialLoading
+          ? const Center(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  CircularProgressIndicator(),
+                  SizedBox(height: 16),
+                  Text('Loading profile...'),
+                ],
+              ),
+            )
+          : _errorMessage != null
+              ? Center(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(Icons.error_outline, size: 64, color: AppColors.error),
+                      SizedBox(height: 16),
+                      Text(
+                        _errorMessage!,
+                        style: TextStyle(color: AppColors.error),
+                        textAlign: TextAlign.center,
+                      ),
+                      SizedBox(height: 16),
+                      ElevatedButton.icon(
+                        onPressed: _loadProfile,
+                        icon: Icon(Icons.refresh),
+                        label: Text('Retry'),
+                      ),
+                    ],
+                  ),
+                )
+              : SingleChildScrollView(
         padding: const EdgeInsets.all(16),
         child: Form(
           key: _formKey,
@@ -115,11 +267,50 @@ class _RestaurantProfileScreenState extends State<RestaurantProfileScreen> {
                         color: AppColors.primary.withOpacity(0.1),
                         shape: BoxShape.circle,
                       ),
-                      child: const Icon(
-                        Icons.restaurant,
-                        size: 60,
-                        color: AppColors.primary,
-                      ),
+                      child: _selectedLogoPath != null
+                        ? ClipOval(
+                            child: kIsWeb
+                              ? Image.network(
+                                  _selectedLogoPath!,
+                                  width: 120,
+                                  height: 120,
+                                  fit: BoxFit.cover,
+                                  errorBuilder: (context, error, stackTrace) {
+                                    return const Icon(
+                                      Icons.restaurant,
+                                      size: 60,
+                                      color: AppColors.primary,
+                                    );
+                                  },
+                                )
+                              : Image.file(
+                                  _selectedLogoFile!,
+                                  width: 120,
+                                  height: 120,
+                                  fit: BoxFit.cover,
+                                ),
+                          )
+                        : _logoUrl != null
+                          ? ClipOval(
+                              child: Image.network(
+                                _logoUrl!,
+                                width: 120,
+                                height: 120,
+                                fit: BoxFit.cover,
+                                errorBuilder: (context, error, stackTrace) {
+                                  return const Icon(
+                                    Icons.restaurant,
+                                    size: 60,
+                                    color: AppColors.primary,
+                                  );
+                                },
+                              ),
+                            )
+                          : const Icon(
+                              Icons.restaurant,
+                              size: 60,
+                              color: AppColors.primary,
+                            ),
                     ),
                     Positioned(
                       bottom: 0,
@@ -132,9 +323,7 @@ class _RestaurantProfileScreenState extends State<RestaurantProfileScreen> {
                         ),
                         child: IconButton(
                           icon: const Icon(Icons.camera_alt, color: Colors.white),
-                          onPressed: () {
-                            // Handle logo upload
-                          },
+                          onPressed: _pickLogo,
                         ),
                       ),
                     ),

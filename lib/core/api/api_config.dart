@@ -1,5 +1,5 @@
 class ApiConfig {
-  static const String baseUrl = 'http://localhost:8881';
+  static const String baseUrl = 'https://restaurant-be-qunu.onrender.com/';
   static const String apiVersion = '/api';
   
   // Endpoints
